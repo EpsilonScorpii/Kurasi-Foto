@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+datasets/copydays/
+datasets/tid2013/
+datasets/custom_burst/
+eval/smoke_sample/
+exports/
+Laporan_Projek_Akhir_*.docx
+Laporan_Projek_Akhir_*.pdf
+~$*
+.DS_Store
+Thumbs.db

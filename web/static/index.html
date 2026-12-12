@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kurasi Foto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">Kurasi Foto</span>
+      <span id="topStats" class="top-stats hidden"></span>
+    </div>
+
+    <div class="topbar-right">
+      <label class="switch-control" title="Tampilkan pengaturan teknis, metrik mentah, peta ketajaman, histogram, dan pencocokan ORB">
+        <input type="checkbox" id="advancedToggle" />
+        <span class="switch-track"></span>
+        <span class="switch-label">Mode lanjutan</span>
+      </label>
+
+      <button id="btnSettings" class="btn btn-ghost hidden" type="button">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M3 6h9M15 6h2M3 14h2M8 14h9" stroke-linecap="round" />
+          <circle cx="13.5" cy="6" r="1.8" />
+          <circle cx="6.5" cy="14" r="1.8" />
+        </svg>
+        <span>Pengaturan</span>
+      </button>
+
+      <button id="btnChangeSource" class="btn btn-ghost hidden" type="button">Ganti sumber</button>
+      <button id="btnOpenExport" class="btn btn-primary hidden" type="button">Simpan pilihan</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-shell">
+    <!-- Empty / Landing View -->
+    <section id="landingView" class="landing-view">
+      <div class="landing-inner">
+        <h1 class="landing-title">Pilih foto terbaik dari jepretan yang serupa</h1>
+        <p class="landing-sub">
+          Kelompokkan foto duplikat atau jepretan beruntun secara lokal, lalu simpan hasil paling tajam tanpa mengubah file asli.
+        </p>
+
+        <div class="source-panel">
+          <div class="segmented" role="tablist">
+            <button id="tabUpload" class="seg-btn active" type="button" data-source="upload">Unggah file</button>
+            <button id="tabFolder" class="seg-btn" type="button" data-source="folder">Folder lokal</button>
+          </div>
+
+          <!-- Upload Pane -->
+          <div id="paneUpload" class="source-pane">
+            <div id="dropZone" class="drop-zone" tabindex="0">
+              <input id="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp" hidden />
+              <svg class="drop-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M12 16V5m0 0l-4 4m4-4l4 4" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4 17v1.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V17" stroke-linecap="round" />
+              </svg>
+              <div class="drop-title">Tarik foto ke sini atau pilih dari perangkat</div>
+              <div class="drop-hint">JPG, PNG, WEBP, BMP · disarankan 5–200 foto per sesi</div>
+            </div>
+            <div id="uploadSummary" class="upload-summary hidden">
+              <span id="uploadCountText"></span>
+              <div class="upload-actions">
+                <button id="btnClearFiles" class="btn btn-ghost btn-sm" type="button">Hapus daftar</button>
+                <button id="btnStartUpload" class="btn btn-primary" type="button">Mulai proses</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Folder Pane -->
+          <div id="paneFolder" class="source-pane hidden">
+            <label class="field-label" for="folderPathInput">Lokasi folder di komputer</label>
+            <div class="folder-row">
+              <input
+                id="folderPathInput"
+                class="text-input"
+                type="text"
+                placeholder="Contoh: D:\Foto\Liburan atau datasets\custom_burst"
+              />
+              <button id="btnStartFolder" class="btn btn-primary" type="button">Pindai folder</button>
+            </div>
+            <label class="check-row">
+              <input id="recursiveCheck" type="checkbox" />
+              <span>Termasuk foto di dalam subfolder</span>
+            </label>
+          </div>
+
+          <div id="landingError" class="inline-error hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workspace Gallery View -->
+    <section id="workspaceView" class="workspace-view hidden">
+      <div id="skippedBanner" class="notice-bar hidden">
+        <span id="skippedText"></span>
+        <button id="btnToggleSkipped" class="link-btn" type="button">Lihat daftar</button>
+      </div>
+      <div id="skippedList" class="skipped-list hidden"></div>
+
+      <div class="workspace-toolbar">
+        <div class="view-tabs" role="tablist">
+          <button id="viewTabSimilar" class="view-tab active" type="button" data-view="similar">
+            Foto serupa <span id="countSimilar" class="tab-count">0</span>
+          </button>
+          <button id="viewTabUnique" class="view-tab" type="button" data-view="unique">
+            Foto tunggal <span id="countUnique" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="toolbar-meta">
+          <span id="redundancyText" class="muted-note"></span>
+        </div>
+      </div>
+
+      <!-- Similar Groups Container -->
+      <div id="similarContainer" class="groups-stack"></div>
+
+      <!-- Unique Photos Container -->
+      <div id="uniqueContainer" class="unique-grid hidden"></div>
+    </section>
+  </main>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <div id="loadingText" class="loading-text">Memproses foto...</div>
+    </div>
+  </div>
+
+  <!-- Settings Slide-Over Drawer -->
+  <div id="drawerBackdrop" class="backdrop hidden"></div>
+  <aside id="settingsDrawer" class="drawer hidden" aria-label="Pengaturan">
+    <div class="drawer-header">
+      <h2>Pengaturan</h2>
+      <button id="btnCloseDrawer" class="icon-btn" type="button" aria-label="Tutup">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="setting-block">
+        <div class="setting-title">Tingkat kemiripan</div>
+        <div class="segmented" id="simPresetGroup">
+          <button class="seg-btn" type="button" data-sim-preset="strict">Ketat</button>
+          <button class="seg-btn active" type="button" data-sim-preset="balanced">Seimbang</button>
+          <button class="seg-btn" type="button" data-sim-preset="loose">Longgar</button>
+        </div>
+        <p id="simPresetHint" class="setting-hint">
+          Cocok untuk foto duplikat dan jepretan beruntun dengan sedikit pergeseran sudut.
+        </p>
+      </div>
+
+      <div class="setting-block">
+        <div class="setting-title">Prioritas penilaian</div>
+        <div class="segmented segmented-stack" id="qualPresetGroup">
+          <button class="seg-btn active" type="button" data-qual-preset="balanced">Seimbang</button>
+          <button class="seg-btn" type="button" data-qual-preset="sharpness">Utamakan ketajaman</button>
+          <button class="seg-btn" type="button" data-qual-preset="resolution">Utamakan resolusi asli</button>
+        </div>
+      </div>
+
+      <!-- Advanced Settings Section -->
+      <div id="advancedSettingsBlock" class="advanced-block hidden">
+        <div class="section-divider">Parameter lanjutan</div>
+
+        <div class="setting-block">
+          <div class="slider-header">
+            <label for="thresholdSlider">Ambang kemiripan</label>
+            <span id="thresholdValue" class="tabular">0.70</span>
+          </div>
+          <input id="thresholdSlider" type="range" min="0.45" max="0.95" step="0.01" value="0.70" />
+        </div>
+
+        <div class="setting-block">
+          <div class="setting-title">Metode pengelompokan</div>
+          <div class="segmented" id="linkageGroup">
+            <button class="seg-btn active" type="button" data-linkage="average">Average linkage</button>
+            <button class="seg-btn" type="button" data-linkage="complete">Complete linkage</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <div class="setting-title">Bobot penilaian kualitas</div>
+          <div class="weight-sliders">
+            <div class="slider-row">
+              <div class="slider-header">
+                <label for="wSharpness">Ketajaman</label>
+                <span id="wSharpnessVal" class="tabular">35%</span>
+              </div>
+              <input id="wSharpness" type="range" min="0" max="100" step="1" value="35" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header">
+                <label for="wExposure">Pencahayaan</label>
+                <span id="wExposureVal" class="tabular">20%</span>
+              </div>
+              <input id="wExposure" type="range" min="0" max="100" step="1" value="20" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header">
+                <label for="wNoise">Kebersihan noise</label>
+                <span id="wNoiseVal" class="tabular">15%</span>
+              </div>
+              <input id="wNoise" type="range" min="0" max="100" step="1" value="15" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header">
+                <label for="wContrast">Kontras</label>
+                <span id="wContrastVal" class="tabular">15%</span>
+              </div>
+              <input id="wContrast" type="range" min="0" max="100" step="1" value="15" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header">
+                <label for="wResComp">Resolusi &amp; JPEG</label>
+                <span id="wResCompVal" class="tabular">15%</span>
+              </div>
+              <input id="wResComp" type="range" min="0" max="100" step="1" value="15" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <span id="reclusterStatus" class="muted-note">Perubahan diterapkan otomatis</span>
+    </div>
+  </aside>
+
+  <!-- Comparison Modal -->
+  <div id="compareBackdrop" class="modal-backdrop hidden">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <h2 id="compareTitle">Perbandingan</h2>
+          <span id="compareMeta" class="muted-note"></span>
+        </div>
+        <div class="modal-header-right">
+          <label class="switch-control">
+            <input type="checkbox" id="modalAdvancedToggle" />
+            <span class="switch-track"></span>
+            <span class="switch-label">Mode lanjutan</span>
+          </label>
+          <button id="btnCloseCompare" class="icon-btn" type="button" aria-label="Tutup">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Selectors + Advanced Tabs -->
+      <div class="compare-controls">
+        <div class="compare-selects">
+          <div class="select-wrap">
+            <span class="select-tag">Kiri</span>
+            <select id="selectPhotoA" class="select-input"></select>
+          </div>
+          <div class="select-wrap">
+            <span class="select-tag">Kanan</span>
+            <select id="selectPhotoB" class="select-input"></select>
+          </div>
+        </div>
+
+        <div id="compareAdvTabs" class="view-tabs hidden">
+          <button class="view-tab active" type="button" data-ctab="summary">Ringkasan</button>
+          <button class="view-tab" type="button" data-ctab="heatmap">Peta ketajaman</button>
+          <button class="view-tab" type="button" data-ctab="histogram">Histogram</button>
+          <button class="view-tab" type="button" data-ctab="features">Pencocokan fitur</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab: Summary (Standard + Advanced diagnostic table) -->
+        <div id="ctabSummary" class="ctab-pane">
+          <div class="viewer-bar">
+            <div class="segmented segmented-sm" id="viewerModeGroup">
+              <button class="seg-btn active" type="button" data-vmode="side">Berdampingan</button>
+              <button class="seg-btn" type="button" data-vmode="split">Geser</button>
+            </div>
+            <div class="viewer-pick-actions">
+              <button id="btnPickLeft" class="btn btn-sm btn-ghost" type="button">Pilih kiri</button>
+              <button id="btnPickRight" class="btn btn-sm btn-ghost" type="button">Pilih kanan</button>
+            </div>
+          </div>
+
+          <!-- Side-by-side viewer -->
+          <div id="sideBySideViewer" class="side-viewer">
+            <figure class="viewer-frame">
+              <div class="viewer-well">
+                <img id="imgCompareA" alt="Foto kiri" />
+              </div>
+              <figcaption id="capCompareA" class="viewer-cap"></figcaption>
+            </figure>
+            <figure class="viewer-frame">
+              <div class="viewer-well">
+                <img id="imgCompareB" alt="Foto kanan" />
+              </div>
+              <figcaption id="capCompareB" class="viewer-cap"></figcaption>
+            </figure>
+          </div>
+
+          <!-- Interactive Split-Curtain Viewer -->
+          <div id="splitViewer" class="split-viewer hidden">
+            <div id="splitStage" class="split-stage">
+              <img id="splitImgB" class="split-img" alt="Foto kanan" />
+              <div id="splitOverlay" class="split-overlay">
+                <img id="splitImgA" class="split-img" alt="Foto kiri" />
+              </div>
+              <div id="splitHandle" class="split-handle">
+                <div class="split-knob"></div>
+              </div>
+              <span id="splitLabelA" class="split-label split-label-left"></span>
+              <span id="splitLabelB" class="split-label split-label-right"></span>
+            </div>
+          </div>
+
+          <!-- Clean 5-pillar comparison bars -->
+          <div class="bars-card">
+            <div class="bars-header">
+              <span>Perbandingan kualitas</span>
+              <div class="bars-legend">
+                <span class="legend-item"><i class="dot dot-a"></i><span id="legNameA">Kiri</span></span>
+                <span class="legend-item"><i class="dot dot-b"></i><span id="legNameB">Kanan</span></span>
+              </div>
+            </div>
+            <div id="pillarBars" class="pillar-bars"></div>
+          </div>
+
+          <!-- Advanced-only pairwise evidence & raw metrics table -->
+          <div id="advancedSummaryBlock" class="adv-summary hidden">
+            <div id="pairEvidenceStrip" class="evidence-strip"></div>
+            <div class="diag-table-wrap">
+              <table class="diag-table">
+                <thead>
+                  <tr>
+                    <th>Metrik teknis</th>
+                    <th id="thPhotoA">Kiri</th>
+                    <th id="thPhotoB">Kanan</th>
+                  </tr>
+                </thead>
+                <tbody id="diagTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advanced Tab: Sharpness Heatmap -->
+        <div id="ctabHeatmap" class="ctab-pane hidden">
+          <p class="tab-caption">
+            Kotak hijau menandai 30% area paling tajam (grid 6×6) yang menyumbang 70% nilai ketajaman agar foto berlatar blur tetap dinilai adil.
+          </p>
+          <div class="side-viewer">
+            <figure class="viewer-frame">
+              <div class="viewer-well"><img id="imgHeatA" alt="Peta ketajaman kiri" /></div>
+              <figcaption id="capHeatA" class="viewer-cap"></figcaption>
+            </figure>
+            <figure class="viewer-frame">
+              <div class="viewer-well"><img id="imgHeatB" alt="Peta ketajaman kanan" /></div>
+              <figcaption id="capHeatB" class="viewer-cap"></figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <!-- Advanced Tab: Luminance Histogram -->
+        <div id="ctabHistogram" class="ctab-pane hidden">
+          <p class="tab-caption">
+            Distribusi intensitas luminance (0–255). Area merah di ujung kiri/kanan menunjukkan detail yang hilang karena terlalu gelap atau terlalu terang.
+          </p>
+          <div class="side-viewer">
+            <figure class="viewer-frame">
+              <div class="viewer-well chart-well"><img id="imgHistA" alt="Histogram kiri" /></div>
+              <figcaption id="capHistA" class="viewer-cap"></figcaption>
+            </figure>
+            <figure class="viewer-frame">
+              <div class="viewer-well chart-well"><img id="imgHistB" alt="Histogram kanan" /></div>
+              <figcaption id="capHistB" class="viewer-cap"></figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <!-- Advanced Tab: ORB + RANSAC & 2D-DCT pHash -->
+        <div id="ctabFeatures" class="ctab-pane hidden">
+          <p id="orbCaption" class="tab-caption">
+            Titik kecocokan ORB yang lolos uji rasio dan validasi geometri RANSAC.
+          </p>
+          <figure class="viewer-frame mb-16">
+            <div class="viewer-well"><img id="imgOrbMatch" alt="Pencocokan titik ORB" /></div>
+          </figure>
+          <div class="side-viewer">
+            <figure class="viewer-frame">
+              <div class="viewer-well chart-well"><img id="imgDctA" alt="2D-DCT pHash kiri" /></div>
+            </figure>
+            <figure class="viewer-frame">
+              <div class="viewer-well chart-well"><img id="imgDctB" alt="2D-DCT pHash kanan" /></div>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="exportBackdrop" class="modal-backdrop hidden">
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <div class="modal-header">
+        <h2 id="exportTitle">Simpan pilihan</h2>
+        <button id="btnCloseExport" class="icon-btn" type="button" aria-label="Tutup">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p id="exportSummaryText" class="export-summary"></p>
+
+        <label class="check-row mb-16">
+          <input id="exportIncludeUnique" type="checkbox" checked />
+          <span>Sertakan foto tunggal</span>
+        </label>
+
+        <div class="export-option">
+          <div class="setting-title">Unduh sebagai arsip</div>
+          <div class="export-btn-row">
+            <button id="btnDownloadZip" class="btn btn-primary" type="button">Unduh arsip ZIP</button>
+            <button id="btnDownloadCsv" class="btn btn-ghost" type="button">Laporan CSV saja</button>
+          </div>
+        </div>
+
+        <div class="section-divider">atau</div>
+
+        <div class="export-option">
+          <label class="field-label" for="exportFolderInput">Salin langsung ke folder lokal</label>
+          <div class="folder-row">
+            <input id="exportFolderInput" class="text-input" type="text" />
+            <button id="btnExportFolder" class="btn btn-secondary" type="button">Salin file</button>
+          </div>
+          <div id="exportFolderResult" class="inline-success hidden"></div>
+          <div id="exportFolderError" class="inline-error hidden"></div>
+        </div>
+
+        <p class="export-footnote">
+          File asli disalin utuh tanpa kompresi ulang, disertai ringkasan penilaian <code>summary_report.csv</code>. Folder sumber tidak diubah.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
